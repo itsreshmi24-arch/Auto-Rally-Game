@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#2f7d4f">
+<title>Auto Rally</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon-192.png">
+<style>
+  :root{--ink:#1d2433;--sun:#ffc928;--sun2:#ff9f1c;--teal:#12b5a6;--card:#fffdf5;--red:#e5484d}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;overflow:hidden;background:#2f7d4f;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);touch-action:none;user-select:none;-webkit-user-select:none}
+  canvas#stage{position:fixed;inset:0;width:100%;height:100%;display:block}
+  #hud{position:fixed;left:0;right:0;top:0;display:flex;gap:8px;align-items:center;padding:max(10px,env(safe-area-inset-top)) 12px 0;pointer-events:none}
+  .pill{background:rgba(255,253,245,.92);border-radius:999px;padding:6px 14px;font-weight:800;font-size:17px;box-shadow:0 2px 0 rgba(0,0,0,.18);display:flex;align-items:center;gap:6px;white-space:nowrap}
+  .pill small{font-weight:700;color:#6b7280;font-size:11px;letter-spacing:.06em}
+  .coinicon{width:16px;height:16px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff3b0,#ffc928 55%,#d99200);border:2px solid #b07500;display:inline-block}
+  #time{font-variant-numeric:tabular-nums;min-width:86px;justify-content:center}
+  .grow{flex:1}
+  #muteBtn{pointer-events:auto;border:0;cursor:pointer;width:42px;height:42px;border-radius:50%;background:rgba(255,253,245,.92);box-shadow:0 2px 0 rgba(0,0,0,.18);font-size:20px;line-height:1;display:grid;place-items:center;color:var(--ink)}
+  #muteBtn svg{width:22px;height:22px}
+  #mini{position:fixed;right:12px;top:calc(max(10px,env(safe-area-inset-top)) + 52px);width:110px;height:76px;background:rgba(255,253,245,.85);border-radius:14px;box-shadow:0 2px 0 rgba(0,0,0,.18);pointer-events:none}
+  #controls{position:fixed;left:0;right:0;bottom:0;display:none;justify-content:space-between;align-items:flex-end;padding:0 14px max(16px,env(safe-area-inset-bottom));pointer-events:none}
+  .ctl{pointer-events:auto;border:0;color:#fff;font-weight:900;font-size:34px;border-radius:26px;width:104px;height:104px;background:rgba(29,36,51,.55);box-shadow:0 5px 0 rgba(0,0,0,.28);touch-action:none;display:grid;place-items:center}
+  .ctl.on{background:rgba(255,159,28,.9);transform:translateY(3px);box-shadow:0 2px 0 rgba(0,0,0,.28)}
+  #btnB{width:86px;height:64px;font-size:15px;letter-spacing:.06em;border-radius:20px;margin-bottom:4px}
+  .mid{display:flex;gap:12px;align-items:flex-end}
+  @media (pointer:coarse),(max-width:760px){#controls{display:flex}}
+  .overlay{position:fixed;inset:0;display:none;align-items:center;justify-content:center;padding:16px;background:rgba(20,40,30,.35);backdrop-filter:blur(2px)}
+  .overlay.show{display:flex}
+  .card{background:var(--card);border-radius:26px;padding:22px 22px 20px;width:min(420px,100%);text-align:center;box-shadow:0 8px 0 rgba(0,0,0,.22);max-height:100%;overflow:auto}
+  h1{margin:0;font-size:46px;line-height:1;letter-spacing:-.02em;color:var(--ink)}
+  h1 span{color:var(--sun2)}
+  h2{margin:0 0 4px;font-size:30px}
+  .tag{margin:6px 0 14px;color:#5b6475;font-weight:600}
+  .best{display:inline-block;background:#fff1c2;border-radius:14px;padding:8px 16px;font-weight:800;margin-bottom:14px}
+  .go{display:block;width:100%;border:0;cursor:pointer;background:linear-gradient(#ffd54a,#ffb300);color:#3a2600;font-size:24px;font-weight:900;border-radius:18px;padding:15px;box-shadow:0 5px 0 #c98200;touch-action:manipulation}
+  .go:active{transform:translateY(3px);box-shadow:0 2px 0 #c98200}
+  .how{margin:14px 0 0;padding:0;list-style:none;text-align:left;font-size:15px;line-height:1.45;color:#3b4252}
+  .how li{padding:3px 0 3px 26px;position:relative}
+  .how li:before{content:"";position:absolute;left:4px;top:9px;width:12px;height:12px;border-radius:50%;background:var(--teal)}
+  .how b{color:var(--ink)}
+  .stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}
+  .stat{background:#f4f0df;border-radius:14px;padding:8px}
+  .stat small{display:block;color:#6b7280;font-weight:700;font-size:11px;letter-spacing:.06em}
+  .stat b{font-size:22px;font-variant-numeric:tabular-nums}
+  .new{background:var(--teal);color:#fff;border-radius:999px;padding:4px 12px;font-weight:800;display:inline-block;margin:2px 0 6px}
+  #big{position:fixed;left:0;right:0;top:34%;text-align:center;font-size:clamp(64px,18vw,140px);font-weight:900;color:#fff;text-shadow:0 6px 0 rgba(0,0,0,.28);pointer-events:none;display:none}
+  #toast{position:fixed;left:50%;top:22%;transform:translateX(-50%);background:rgba(29,36,51,.88);color:#fff;font-weight:800;padding:9px 18px;border-radius:999px;pointer-events:none;opacity:0;transition:opacity .2s;white-space:nowrap}
+  #toast.show{opacity:1}
+  #keys{color:#6b7280;font-size:13px;margin-top:10px}
+</style>
+</head>
+<body>
+<canvas id="stage" aria-label="Auto Rally game"></canvas>
+
+<div id="hud" hidden>
+  <div class="pill"><span class="coinicon"></span><span id="coins">0</span></div>
+  <div class="pill"><small>LAP</small><span id="lap">1/3</span></div>
+  <div class="pill" id="time">0:00.0</div>
+  <div class="grow"></div>
+  <button id="muteBtn" aria-label="Sound on or off" title="Sound (M)"></button>
+</div>
+<canvas id="mini" width="220" height="152" hidden></canvas>
+
+<div id="big"></div>
+<div id="toast"></div>
+
+<div id="controls">
+  <button class="ctl" id="btnL" aria-label="Steer left">&#9664;</button>
+  <div class="mid"><button class="ctl" id="btnB" aria-label="Brake">BRAKE</button></div>
+  <button class="ctl" id="btnR" aria-label="Steer right">&#9654;</button>
+</div>
+
+<div class="overlay show" id="startScreen">
+  <div class="card">
+    <h1>Auto <span>Rally</span></h1>
+    <p class="tag">Race your auto-rickshaw. 3 laps. Beat your best time.</p>
+    <div class="best">Best time: <span id="bestStart">--:--.-</span></div>
+    <button class="go" id="startBtn">Start race</button>
+    <ul class="how">
+      <li><b>Steer</b> with the arrow buttons (or the arrow keys). The auto speeds up by itself.</li>
+      <li><b>Collect coins</b> and the teal bolt for a speed boost.</li>
+      <li><b>Dodge</b> the cones and barrels, and stay on the road. Grass slows you down.</li>
+    </ul>
+    <div id="keys">Keys: arrows or A / D to steer, Down or Space to brake, M for sound</div>
+  </div>
+</div>
+
+<div class="overlay" id="finishScreen">
+  <div class="card">
+    <h2>Finished!</h2>
+    <div class="new" id="newBest" hidden>New best time!</div>
+    <div class="stats">
+      <div class="stat"><small>YOUR TIME</small><b id="finTime">0:00.0</b></div>
+      <div class="stat"><small>BEST TIME</small><b id="finBest">0:00.0</b></div>
+      <div class="stat"><small>COINS</small><b id="finCoins">0</b></div>
+      <div class="stat"><small>CRASHES</small><b id="finCrashes">0</b></div>
+    </div>
+    <div class="tag" id="finLaps"></div>
+    <button class="go" id="againBtn">Race again</button>
+  </div>
+</div>
+
+<script src="core.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
